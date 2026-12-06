@@ -55,7 +55,7 @@
 
 1. **Clone the repository:**
    ```bash
-   git clone <repository-url>
+   git clone https://github.com/zerftein/YetAnotherNekoMonitoring.git
    cd YetAnotherNekoMonitoring
    ```
 
@@ -65,7 +65,9 @@
    # Edit .env to set passwords and secrets
    # Generate SHA-256 for Graylog root password:
    # echo -n "your-strong-password" | sha256sum
+   # Random secret for Graylog: openssl rand -hex 32
    ```
+   `docker compose` reads `.env` from the project directory automatically.
 
 3. **Start the stack:**
    ```bash
@@ -102,6 +104,10 @@ After launch, the stack is available at the following addresses:
 | **cAdvisor**  | http://localhost:8080        | -                 | Container metrics |
 | **Node Exporter**| http://localhost:9100     | -                 | System metrics |
 
+Prometheus, Alertmanager, cAdvisor and Node Exporter listen on `127.0.0.1`
+only (they have no authentication). Grafana and Graylog stay reachable from
+the network and are protected by their own logins.
+
 ## 📊 Monitoring
 
 ### Metrics
@@ -135,12 +141,18 @@ After configuring a webhook in `alertmanager/config.yml`, you can send alerts to
 ### Main Files
 
 - `docker-compose.yml`: Service definitions
-- `.env` (from `.env.example`): Credentials and secrets
+- `.env` (from `.env.example`): Credentials and secrets, read automatically by `docker compose`
 - `prometheus/prometheus.yml`: Metrics collection config
 - `prometheus/alert-rules.yml`: Alert rules
 - `alertmanager/config.yml`: Notification settings
 - `grafana/provisioning/`: Data sources and dashboards
 - `filebeat/filebeat.yml`: Log collection config
+- `graylog/init-gelf-input.sh`: Creates the GELF UDP input in Graylog on startup
+
+All state (Prometheus metrics, Grafana dashboards, Graylog/OpenSearch data,
+MongoDB and Alertmanager silences) is kept in named Docker volumes, so
+`docker compose down` does not lose it. Use `docker compose down -v` only
+when you want to wipe everything.
 
 ### Customization
 

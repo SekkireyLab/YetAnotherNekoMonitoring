@@ -1,3 +1,6 @@
+# Local environment with credentials
+.env
+
 # Docker artifacts
 **/grafana-data/
 **/loki-data/
