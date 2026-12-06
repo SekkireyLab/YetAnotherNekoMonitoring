@@ -137,8 +137,8 @@ services:
       - GRAYLOG_ADMIN_USER=${GRAYLOG_ADMIN_USER:-admin}
       - GRAYLOG_ROOT_PASSWORD_PLAIN=${GRAYLOG_ROOT_PASSWORD_PLAIN:?set GRAYLOG_ROOT_PASSWORD_PLAIN in .env}
     volumes:
-      - ./graylog/init-gelf-input.sh:/init-gelf-input.sh:ro
-    command: ["sh", "/init-gelf-input.sh"]
+      - ./graylog/init-inputs.sh:/init-inputs.sh:ro
+    command: ["sh", "/init-inputs.sh"]
     networks:
       - monitoring
 
@@ -147,6 +147,7 @@ services:
     container_name: filebeat
     restart: unless-stopped
     user: root
+    command: ["filebeat", "-e", "--strict.perms=false"]
     volumes:
       - ./filebeat/filebeat.yml:/usr/share/filebeat/filebeat.yml:ro
       - /var/lib/docker/containers:/var/lib/docker/containers:ro
@@ -206,7 +207,7 @@ services:
       - /sys:/sys:ro
       - /var/lib/docker/:/var/lib/docker:ro
     ports:
-      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:8081:8080"
     networks:
       - monitoring
 

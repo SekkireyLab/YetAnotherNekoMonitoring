@@ -16,7 +16,7 @@ jobs:
           docker compose config -q
 
       - name: Lint the Graylog init script
-        run: shellcheck graylog/init-gelf-input.sh
+        run: shellcheck graylog/init-inputs.sh
 
       - name: Parse YAML configs
         run: |

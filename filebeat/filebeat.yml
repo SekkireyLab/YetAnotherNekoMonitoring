@@ -9,7 +9,6 @@ filebeat.inputs:
           fields:
             source: docker
 
-output.gelf:
-  host: "graylog:12201"
-  protocol: "udp"
-  compression_level: 3
+# Graylog Beats input (port 5044). GELF output is not shipped with Filebeat.
+output.logstash:
+  hosts: ["graylog:5044"]

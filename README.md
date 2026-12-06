@@ -89,7 +89,7 @@ The stack starts in "Vanilla Mode". To get the graphs purring:
 1. **Grafana**: Login with `GRAFANA_ADMIN_USER` / `GRAFANA_ADMIN_PASSWORD` from `.env`.
 2. **Data source**: Prometheus datasource is provisioned automatically (`http://prometheus:9090`).
 3. **Dashboards**: Node Exporter dashboard is provisioned from `grafana/dashboards/`.
-4. **Graylog**: GELF UDP input on `12201/udp` is created automatically by `graylog-init`.
+4. **Graylog**: the Beats input (`5044`) and the GELF UDP input (`12201/udp`) are created automatically by `graylog-init`.
 5. **Verify**: Visit Prometheus and make sure all targets are UP.
 
 ## 🌐 Access to Services
@@ -101,7 +101,7 @@ After launch, the stack is available at the following addresses:
 | **Prometheus**| http://localhost:9090        | -                 | Metrics and alerts |
 | **Graylog**   | http://localhost:9000        | from `.env` (`GRAYLOG_ADMIN_USER` / `GRAYLOG_ROOT_PASSWORD_PLAIN`) | Logs and search |
 | **Alertmanager**| http://localhost:9093      | -                 | Alert management |
-| **cAdvisor**  | http://localhost:8080        | -                 | Container metrics |
+| **cAdvisor**  | http://localhost:8081        | -                 | Container metrics |
 | **Node Exporter**| http://localhost:9100     | -                 | System metrics |
 
 Prometheus, Alertmanager, cAdvisor and Node Exporter listen on `127.0.0.1`
@@ -119,7 +119,7 @@ the network and are protected by their own logins.
 ## 📝 Logging
 
 - **Collection**: Filebeat automatically collects logs from all Docker containers
-- **Aggregation**: Graylog receives logs via GELF UDP (port 12201)
+- **Aggregation**: Graylog receives logs via its Beats input (port 5044); the GELF UDP input (12201) is there for other shippers
 - **Storage**: OpenSearch indexes logs for fast search
 - **Search**: Use Graylog UI for filtering and log analysis
 
@@ -151,7 +151,7 @@ the network and are protected by their own logins.
 - `alertmanager/config.yml`: Notification settings
 - `grafana/provisioning/`: Data sources and dashboards
 - `filebeat/filebeat.yml`: Log collection config
-- `graylog/init-gelf-input.sh`: Creates the GELF UDP input in Graylog on startup
+- `graylog/init-inputs.sh`: Creates the Beats and GELF UDP inputs in Graylog on startup
 - `.github/workflows/validate.yml`: CI that validates the compose file, lints the shell script and parses the YAML configs
 
 All state (Prometheus metrics, Grafana dashboards, Graylog/OpenSearch data,
@@ -233,7 +233,7 @@ docker compose restart <service-name>
 
 ### Graylog Not Receiving Logs
 
-- Ensure GELF UDP input is created (automatically via `graylog-init`)
+- Ensure the Beats and GELF UDP inputs are created (automatically via `graylog-init`)
 - Check port 12201/UDP is open
 - Filebeat logs: `docker compose logs filebeat`
 
