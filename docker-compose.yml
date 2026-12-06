@@ -17,6 +17,12 @@ services:
       - --web.enable-lifecycle
     ports:
       - "127.0.0.1:9090:9090"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:9090/-/healthy"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
     networks:
       - monitoring
 
@@ -32,6 +38,22 @@ services:
       - --storage.path=/alertmanager
     ports:
       - "127.0.0.1:9093:9093"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:9093/-/healthy"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    networks:
+      - monitoring
+
+  # Receives Alertmanager webhooks and prints them to the container log:
+  #   docker compose logs -f alert-sink
+  alert-sink:
+    image: mendhak/http-https-echo:31
+    container_name: alert-sink
+    restart: unless-stopped
+    environment:
+      - HTTP_PORT=8080
     networks:
       - monitoring
 
@@ -39,8 +61,22 @@ services:
     image: mongo:6.0
     container_name: mongodb
     restart: unless-stopped
+    environment:
+      - MONGO_INITDB_ROOT_USERNAME=${MONGO_ROOT_USERNAME:?set MONGO_ROOT_USERNAME in .env}
+      - MONGO_INITDB_ROOT_PASSWORD=${MONGO_ROOT_PASSWORD:?set MONGO_ROOT_PASSWORD in .env}
     volumes:
       - mongo-data:/data/db
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          mongosh -u "$$MONGO_INITDB_ROOT_USERNAME"
+          -p "$$MONGO_INITDB_ROOT_PASSWORD" --quiet
+          --eval 'db.adminCommand({ping: 1}).ok' | grep -q 1
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
     networks:
       - monitoring
 
@@ -58,6 +94,12 @@ services:
         hard: -1
     volumes:
       - es-data:/usr/share/opensearch/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:9200 >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
     networks:
       - monitoring
 
@@ -70,11 +112,13 @@ services:
       - GRAYLOG_ROOT_PASSWORD_SHA2=${GRAYLOG_ROOT_PASSWORD_SHA2:?set GRAYLOG_ROOT_PASSWORD_SHA2 in .env}
       - GRAYLOG_HTTP_EXTERNAL_URI=http://localhost:9000/
       - GRAYLOG_HTTP_BIND_ADDRESS=0.0.0.0:9000
-      - GRAYLOG_MONGODB_URI=mongodb://mongodb/graylog
+      - GRAYLOG_MONGODB_URI=mongodb://${MONGO_ROOT_USERNAME:?set MONGO_ROOT_USERNAME in .env}:${MONGO_ROOT_PASSWORD:?set MONGO_ROOT_PASSWORD in .env}@mongodb:27017/graylog?authSource=admin
       - GRAYLOG_ELASTICSEARCH_HOSTS=http://opensearch:9200
     depends_on:
-      - mongodb
-      - opensearch
+      mongodb:
+        condition: service_healthy
+      opensearch:
+        condition: service_healthy
     ports:
       - "9000:9000"
       - "12201:12201/udp"
@@ -127,7 +171,14 @@ services:
     ports:
       - "3000:3000"
     depends_on:
-      - prometheus
+      prometheus:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:3000/api/health >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
     networks:
       - monitoring
 

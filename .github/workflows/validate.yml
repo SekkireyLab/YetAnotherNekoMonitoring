@@ -1,0 +1,38 @@
+name: Validate
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  compose:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate docker-compose.yml
+        run: |
+          cp .env.example .env
+          docker compose config -q
+
+      - name: Lint the Graylog init script
+        run: shellcheck graylog/init-gelf-input.sh
+
+      - name: Parse YAML configs
+        run: |
+          python3 - <<'EOF'
+          import yaml
+          files = [
+              'docker-compose.yml',
+              'prometheus/prometheus.yml',
+              'prometheus/alert-rules.yml',
+              'alertmanager/config.yml',
+              'filebeat/filebeat.yml',
+              'grafana/provisioning/datasources/datasources.yml',
+              'grafana/provisioning/dashboards/dashboards.yml',
+          ]
+          for path in files:
+              with open(path, encoding='utf-8') as handle:
+                  yaml.safe_load(handle)
+              print(f'ok: {path}')
+          EOF

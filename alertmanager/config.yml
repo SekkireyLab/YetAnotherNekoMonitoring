@@ -9,8 +9,9 @@ route:
 
 receivers:
   - name: "default"
-    # Update this receiver to your preferred notification channel.
-    # e.g. email_configs, slack_configs, webhook_configs.
+    # The bundled alert-sink prints every alert to the container log:
+    #   docker compose logs -f alert-sink
+    # Swap it for email_configs, slack_configs, telegram, etc.
     webhook_configs:
-      - url: "http://localhost:5001/"
+      - url: "http://alert-sink:8080/"
         send_resolved: true

@@ -126,15 +126,19 @@ the network and are protected by their own logins.
 ## 🚨 Alerting
 
 - **Rules**: Configured in `prometheus/alert-rules.yml`
-- **Example rule**: Alerts for service unavailability (`InstanceDown`)
+  - `InstanceDown` — a scrape target is down;
+  - `HighCpuLoad` / `HighMemoryUsage` — load above 85% / 90% for 10 minutes;
+  - `DiskSpaceLow` — less than 15% free on a filesystem;
+  - `ContainerDown` — a container disappeared for more than 5 minutes.
+- **Delivery**: Alertmanager sends webhooks to the bundled `alert-sink`
+  container, which prints them to its log:
 
-### Example notification flow
+  ```sh
+  docker compose logs -f alert-sink
+  ```
 
-After configuring a webhook in `alertmanager/config.yml`, you can send alerts to Telegram (or any other service).
-
-> Example: When Node Exporter goes down, Alertmanager can send a Telegram message via a webhook.
-
-- **Delivery**: Webhook (change in `alertmanager/config.yml` to Slack/Email/Telegram/etc.)
+  Edit `alertmanager/config.yml` to send alerts to Telegram, Slack, email
+  or any other receiver instead.
 
 ## ⚙️ Configuration
 
@@ -148,6 +152,7 @@ After configuring a webhook in `alertmanager/config.yml`, you can send alerts to
 - `grafana/provisioning/`: Data sources and dashboards
 - `filebeat/filebeat.yml`: Log collection config
 - `graylog/init-gelf-input.sh`: Creates the GELF UDP input in Graylog on startup
+- `.github/workflows/validate.yml`: CI that validates the compose file, lints the shell script and parses the YAML configs
 
 All state (Prometheus metrics, Grafana dashboards, Graylog/OpenSearch data,
 MongoDB and Alertmanager silences) is kept in named Docker volumes, so
