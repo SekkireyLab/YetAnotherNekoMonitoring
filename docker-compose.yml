@@ -1,8 +1,8 @@
-name: yetanothernekomonitoring
+name: neko
 
 services:
   prometheus:
-    image: prom/prometheus:v2.45.0
+    image: prom/prometheus:v3.16.0
     container_name: prometheus
     restart: unless-stopped
     volumes:
@@ -12,8 +12,7 @@ services:
     command:
       - --config.file=/etc/prometheus/prometheus.yml
       - --storage.tsdb.path=/prometheus
-      - --web.console.libraries=/usr/share/prometheus/console_libraries
-      - --web.console.templates=/usr/share/prometheus/consoles
+      - --storage.tsdb.retention.time=30d
       - --web.enable-lifecycle
     ports:
       - "127.0.0.1:9090:9090"
@@ -27,7 +26,7 @@ services:
       - monitoring
 
   alertmanager:
-    image: prom/alertmanager:v0.25.0
+    image: prom/alertmanager:v0.35.1
     container_name: alertmanager
     restart: unless-stopped
     volumes:
@@ -46,119 +45,114 @@ services:
     networks:
       - monitoring
 
-  # Receives Alertmanager webhooks and prints them to the container log:
-  #   docker compose logs -f alert-sink
-  alert-sink:
-    image: mendhak/http-https-echo:31
-    container_name: alert-sink
+  blackbox-exporter:
+    image: prom/blackbox-exporter:v0.30.0
+    container_name: blackbox-exporter
     restart: unless-stopped
-    environment:
-      - HTTP_PORT=8080
-    networks:
-      - monitoring
-
-  mongodb:
-    image: mongo:6.0
-    container_name: mongodb
-    restart: unless-stopped
-    environment:
-      - MONGO_INITDB_ROOT_USERNAME=${MONGO_ROOT_USERNAME:?set MONGO_ROOT_USERNAME in .env}
-      - MONGO_INITDB_ROOT_PASSWORD=${MONGO_ROOT_PASSWORD:?set MONGO_ROOT_PASSWORD in .env}
     volumes:
-      - mongo-data:/data/db
-    healthcheck:
-      test:
-        - CMD-SHELL
-        - >-
-          mongosh -u "$$MONGO_INITDB_ROOT_USERNAME"
-          -p "$$MONGO_INITDB_ROOT_PASSWORD" --quiet
-          --eval 'db.adminCommand({ping: 1}).ok' | grep -q 1
-      interval: 30s
-      timeout: 10s
-      retries: 5
-      start_period: 30s
-    networks:
-      - monitoring
-
-  opensearch:
-    image: opensearchproject/opensearch:2.11.0
-    container_name: opensearch
-    restart: unless-stopped
-    environment:
-      - discovery.type=single-node
-      - plugins.security.disabled=true
-      - OPENSEARCH_JAVA_OPTS=-Xms512m -Xmx512m
-    ulimits:
-      memlock:
-        soft: -1
-        hard: -1
-    volumes:
-      - es-data:/usr/share/opensearch/data
-    healthcheck:
-      test: ["CMD-SHELL", "curl -fsS http://localhost:9200 >/dev/null || exit 1"]
-      interval: 30s
-      timeout: 10s
-      retries: 5
-      start_period: 60s
-    networks:
-      - monitoring
-
-  graylog:
-    image: graylog/graylog:5.0
-    container_name: graylog
-    restart: unless-stopped
-    environment:
-      - GRAYLOG_PASSWORD_SECRET=${GRAYLOG_PASSWORD_SECRET:?set GRAYLOG_PASSWORD_SECRET in .env}
-      - GRAYLOG_ROOT_PASSWORD_SHA2=${GRAYLOG_ROOT_PASSWORD_SHA2:?set GRAYLOG_ROOT_PASSWORD_SHA2 in .env}
-      - GRAYLOG_HTTP_EXTERNAL_URI=http://localhost:9000/
-      - GRAYLOG_HTTP_BIND_ADDRESS=0.0.0.0:9000
-      - GRAYLOG_MONGODB_URI=mongodb://${MONGO_ROOT_USERNAME:?set MONGO_ROOT_USERNAME in .env}:${MONGO_ROOT_PASSWORD:?set MONGO_ROOT_PASSWORD in .env}@mongodb:27017/graylog?authSource=admin
-      - GRAYLOG_ELASTICSEARCH_HOSTS=http://opensearch:9200
-    depends_on:
-      mongodb:
-        condition: service_healthy
-      opensearch:
-        condition: service_healthy
+      - ./prometheus/blackbox.yml:/etc/blackbox_exporter/config.yml:ro
     ports:
-      - "9000:9000"
-      - "12201:12201/udp"
-    volumes:
-      - graylog-data:/usr/share/graylog/data
+      - "127.0.0.1:9115:9115"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:9115/-/healthy"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
     networks:
       - monitoring
 
-  graylog-init:
-    image: curlimages/curl:8.5.0
-    container_name: graylog-init
-    restart: "no"
-    depends_on:
-      - graylog
-    environment:
-      - GRAYLOG_ADMIN_USER=${GRAYLOG_ADMIN_USER:-admin}
-      - GRAYLOG_ROOT_PASSWORD_PLAIN=${GRAYLOG_ROOT_PASSWORD_PLAIN:?set GRAYLOG_ROOT_PASSWORD_PLAIN in .env}
+  node_exporter:
+    image: prom/node-exporter:v1.13.1
+    container_name: node_exporter
+    pid: "host"
+    restart: unless-stopped
+    command:
+      - --path.rootfs=/host
     volumes:
-      - ./graylog/init-inputs.sh:/init-inputs.sh:ro
-    command: ["sh", "/init-inputs.sh"]
+      - /:/host:ro,rslave
+    ports:
+      - "127.0.0.1:9100:9100"
     networks:
       - monitoring
 
-  filebeat:
-    image: docker.elastic.co/beats/filebeat:8.10.0
-    container_name: filebeat
+  cadvisor:
+    image: gcr.io/cadvisor/cadvisor:v0.50.0
+    container_name: cadvisor
+    restart: unless-stopped
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+    ports:
+      - "127.0.0.1:8081:8080"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8080/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    networks:
+      - monitoring
+
+  smartctl-exporter:
+    image: prometheuscommunity/smartctl-exporter:v0.15.0
+    container_name: smartctl-exporter
+    restart: unless-stopped
+    privileged: true
+    user: root
+    volumes:
+      - /dev:/dev:ro
+    ports:
+      - "127.0.0.1:9633:9633"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:9633/metrics"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+    networks:
+      - monitoring
+
+  loki:
+    image: grafana/loki:3.7.1
+    container_name: loki
+    restart: unless-stopped
+    volumes:
+      - ./loki/loki.yml:/etc/loki/loki.yml:ro
+      - loki-data:/loki
+    command:
+      - -config.file=/etc/loki/loki.yml
+    ports:
+      - "127.0.0.1:3100:3100"
+    networks:
+      - monitoring
+
+  alloy:
+    image: grafana/alloy:v1.22.0
+    container_name: alloy
     restart: unless-stopped
     user: root
-    command: ["filebeat", "-e", "--strict.perms=false"]
     volumes:
-      - ./filebeat/filebeat.yml:/usr/share/filebeat/filebeat.yml:ro
+      - ./alloy/config.alloy:/etc/alloy/config.alloy:ro
       - /var/lib/docker/containers:/var/lib/docker/containers:ro
       - /var/run/docker.sock:/var/run/docker.sock:ro
+      - alloy-data:/var/lib/alloy/data
+    command:
+      - run
+      - /etc/alloy/config.alloy
+      - --storage.path=/var/lib/alloy/data
+      - --server.http.listen-addr=0.0.0.0:12345
+    ports:
+      - "127.0.0.1:12345:12345"
     depends_on:
-      - graylog
+      loki:
+        condition: service_started
     networks:
       - monitoring
 
   grafana:
-    image: grafana/grafana:10.0.0
+    image: grafana/grafana:13.3.2
     container_name: grafana
     restart: unless-stopped
     environment:
@@ -174,6 +168,8 @@ services:
     depends_on:
       prometheus:
         condition: service_healthy
+      loki:
+        condition: service_started
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://localhost:3000/api/health >/dev/null || exit 1"]
       interval: 30s
@@ -183,34 +179,25 @@ services:
     networks:
       - monitoring
 
-  node_exporter:
-    image: prom/node-exporter:v1.6.1
-    container_name: node_exporter
-    pid: "host"
+  telegram-bridge:
+    build: ./telegram-bridge
+    container_name: telegram-bridge
     restart: unless-stopped
-    command:
-      - --path.rootfs=/host
-    volumes:
-      - /:/host:ro,rslave
+    environment:
+      - TELEGRAM_BOT_TOKEN=${TELEGRAM_BOT_TOKEN:-}
+      - TELEGRAM_CHAT_ID=${TELEGRAM_CHAT_ID:-}
+      - TELEGRAM_PROXY=${TELEGRAM_PROXY:-}
+      - BRIDGE_PORT=8080
     ports:
-      - "127.0.0.1:9100:9100"
+      - "127.0.0.1:8082:8080"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/health', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
     networks:
       - monitoring
-
-  cadvisor:
-    image: gcr.io/cadvisor/cadvisor:v0.47.2
-    container_name: cadvisor
-    restart: unless-stopped
-    volumes:
-      - /:/rootfs:ro
-      - /var/run:/var/run:ro
-      - /sys:/sys:ro
-      - /var/lib/docker/:/var/lib/docker:ro
-    ports:
-      - "127.0.0.1:8081:8080"
-    networks:
-      - monitoring
-
 
 networks:
   monitoring:
@@ -220,6 +207,5 @@ volumes:
   prometheus-data:
   alertmanager-data:
   grafana-data:
-  mongo-data:
-  es-data:
-  graylog-data:
+  loki-data:
+  alloy-data:

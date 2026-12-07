@@ -1,17 +1,12 @@
-global:
-  resolve_timeout: 5m
-
 route:
-  receiver: "default"
+  receiver: "telegram"
+  group_by: ["alertname"]
   group_wait: 30s
   group_interval: 5m
-  repeat_interval: 12h
+  repeat_interval: 4h
 
 receivers:
-  - name: "default"
-    # The bundled alert-sink prints every alert to the container log:
-    #   docker compose logs -f alert-sink
-    # Swap it for email_configs, slack_configs, telegram, etc.
+  - name: "telegram"
     webhook_configs:
-      - url: "http://alert-sink:8080/"
+      - url: "http://telegram-bridge:8080/alert"
         send_resolved: true

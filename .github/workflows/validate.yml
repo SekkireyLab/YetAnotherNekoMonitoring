@@ -15,8 +15,8 @@ jobs:
           cp .env.example .env
           docker compose config -q
 
-      - name: Lint the Graylog init script
-        run: shellcheck graylog/init-inputs.sh
+      - name: Compile the Telegram bridge
+        run: python3 -m py_compile telegram-bridge/app.py
 
       - name: Parse YAML configs
         run: |
@@ -26,13 +26,25 @@ jobs:
               'docker-compose.yml',
               'prometheus/prometheus.yml',
               'prometheus/alert-rules.yml',
+              'prometheus/blackbox.yml',
               'alertmanager/config.yml',
-              'filebeat/filebeat.yml',
+              'loki/loki.yml',
               'grafana/provisioning/datasources/datasources.yml',
               'grafana/provisioning/dashboards/dashboards.yml',
           ]
           for path in files:
               with open(path, encoding='utf-8') as handle:
                   yaml.safe_load(handle)
+              print(f'ok: {path}')
+          EOF
+
+      - name: Parse Grafana dashboards
+        run: |
+          python3 - <<'EOF'
+          import json
+          from pathlib import Path
+          for path in sorted(Path('grafana/dashboards').glob('*.json')):
+              with path.open(encoding='utf-8') as handle:
+                  json.load(handle)
               print(f'ok: {path}')
           EOF

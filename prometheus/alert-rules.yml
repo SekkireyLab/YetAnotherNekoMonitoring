@@ -45,3 +45,39 @@ groups:
         annotations:
           summary: "Container {{ $labels.name }} is gone"
           description: "Container {{ $labels.name }} has not been seen for more than 5 minutes."
+
+      - alert: HighCpuTemperature
+        expr: node_hwmon_temp_celsius > 90
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High temperature on {{ $labels.instance }}"
+          description: "Sensor {{ $labels.sensor }} ({{ $labels.chip }}) is at {{ $value }}°C."
+
+      - alert: EndpointDown
+        expr: probe_success == 0
+        for: 3m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Endpoint {{ $labels.instance }} is unreachable"
+          description: "The HTTP probe of {{ $labels.instance }} has been failing for 3 minutes."
+
+      - alert: DiskHealthFailing
+        expr: smartctl_device_health_ok == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "SMART health check failed on {{ $labels.device }}"
+          description: "Drive {{ $labels.device }} reports a failing SMART health status. Replace it as soon as possible."
+
+      - alert: DiskTemperatureHigh
+        expr: smartctl_device_temperature > 55
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High disk temperature on {{ $labels.device }}"
+          description: "Drive {{ $labels.device }} has been above 55°C for 10 minutes."
