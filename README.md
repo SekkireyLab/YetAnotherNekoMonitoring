@@ -1,64 +1,135 @@
-# YetAnotherNekoMonitoring
+<div align="center">
+  <img src="https://media1.tenor.com/m/m65_yUALT48AAAAC/anime-nekopara.gif" width="480" height="350" alt="Cute Cat">
+</div>
 
-Self-hosted monitoring and logging stack for a single Linux machine, built
-around Grafana, Prometheus, Alertmanager, Loki and Grafana Alloy.
+<h1 align="center">YetAnotherNekoMonitoring ( ^..^)ﾉ</h1>
 
-## Stack
+<div align="center">
+  <img src="https://img.shields.io/badge/Docker-Compose-blue?style=for-the-badge&logo=docker" alt="Docker">
+  <img src="https://img.shields.io/badge/Prometheus-3.16-orange?style=for-the-badge&logo=prometheus" alt="Prometheus">
+  <img src="https://img.shields.io/badge/Grafana-13.3-orange?style=for-the-badge&logo=grafana" alt="Grafana">
+  <img src="https://img.shields.io/badge/Loki-3.7-yellow?style=for-the-badge&logo=grafana" alt="Loki">
+  <img src="https://img.shields.io/badge/Alloy-1.22-purple?style=for-the-badge&logo=grafana" alt="Alloy">
+  <img src="https://img.shields.io/badge/Neko-Approved-ff69b4?style=for-the-badge" alt="neko">
+</div>
 
-| Service            | What it does                                                        | UI                            |
-| ------------------ | ------------------------------------------------------------------- | ----------------------------- |
-| **Grafana**        | Dashboards for metrics and logs (datasources provisioned)            | http://localhost:3000         |
-| **Prometheus**     | Metrics database and alert evaluation                               | http://localhost:9090         |
-| **Alertmanager**   | Routes alerts to the Telegram bridge                                | http://localhost:9093         |
-| **Loki**           | Log storage                                                         | http://localhost:3100         |
-| **Grafana Alloy**  | Ships Docker container logs to Loki                                  | http://localhost:12345        |
-| **node_exporter**  | Host CPU, memory, disk, network metrics                              | http://localhost:9100         |
-| **cAdvisor**       | Per-container resource metrics                                      | http://localhost:8081         |
-| **blackbox**       | HTTP/TCP/ICMP probes of endpoints                                   | http://localhost:9115         |
-| **smartctl**       | Disk health and temperature via SMART                               | http://localhost:9633         |
-| **telegram-bridge**| Receives Alertmanager webhooks, sends them to Telegram (proxy-aware) | http://localhost:8082/health  |
+<p align="center">
+  A complete self-hosted monitoring and logging stack for a Linux machine:
+  metrics, logs, dashboards and alerts in one <code>docker compose up</code>.
+  ( ˶^▾^˶ )
+</p>
 
-The old Graylog/OpenSearch/MongoDB/Filebeat pipeline was replaced by
-Loki + Alloy: fewer containers, less RAM, and logs are searchable right in
-Grafana.
+<p align="center">
+  <a href="#-whats-inside">What's inside</a> ·
+  <a href="#-quick-start">Quick start</a> ·
+  <a href="#-telegram-alerts">Telegram alerts</a> ·
+  <a href="#-logging">Logging</a> ·
+  <a href="#-main-files">Files</a> ·
+  <a href="#-troubleshooting">Troubleshooting</a>
+</p>
 
-## Requirements
+---
 
-- Docker Engine with the Compose plugin
-- `sudo` (for the Docker socket if you are not in the `docker` group)
-- `smartctl-exporter` needs `privileged: true` to read `/dev` disks
+## 🚀 What's inside
 
-## Quick start
+| Service | What it does | UI |
+| --- | --- | --- |
+| **Grafana** | Dashboards for metrics and logs (datasources provisioned) | http://localhost:3000 |
+| **Prometheus** | Metrics database and alert evaluation | http://localhost:9090 |
+| **Alertmanager** | Routes alerts to the Telegram bridge | http://localhost:9093 |
+| **Loki** | Log storage | http://localhost:3100 |
+| **Grafana Alloy** | Ships Docker container logs to Loki | http://localhost:12345 |
+| **node_exporter** | Host CPU, memory, disk, network metrics | http://localhost:9100 |
+| **cAdvisor** | Per-container resource metrics | http://localhost:8081 |
+| **blackbox** | HTTP/TCP/ICMP probes of endpoints | http://localhost:9115 |
+| **smartctl** | Disk health and temperature via SMART | http://localhost:9633 |
+| **telegram-bridge** | Alertmanager webhooks → Telegram (proxy-aware) | http://localhost:8082/health |
 
-```sh
-git clone https://github.com/SekkireyLab/YetAnotherNekoMonitoring.git
-cd YetAnotherNekoMonitoring
-cp .env.example .env
-# edit .env: Grafana password and, if you want Telegram alerts, bot token,
-# chat id and an optional proxy
-sudo docker compose up -d
+> The old Graylog/OpenSearch/MongoDB/Filebeat pipeline was replaced by
+> **Loki + Alloy**: fewer containers, less RAM, and logs are searchable
+> right in Grafana. ( ˶^▾^˶ )
+
+### Architecture
+
+```text
+                   ┌────────────┐      ┌──────────────┐
+  host metrics ───▶│ Prometheus │─────▶│ Alertmanager │──▶ telegram-bridge ──▶ Telegram
+  containers  ────▶│            │      └──────────────┘
+  probes      ────▶└─────┬──────┘
+                        │
+  docker logs ──▶ Alloy ─┼──▶ Loki
+                        │
+                        ▼
+                   ┌──────────┐
+                   │ Grafana  │◀── dashboards
+                   └──────────┘
 ```
 
-Then open Grafana at http://localhost:3000.
+## 📋 Quick start
 
-## Telegram alerts
+### Prerequisites
 
-1. Create a bot with [@BotFather](https://t.me/BotFather) and get its token.
+- Docker Engine with the Compose plugin (`docker compose version`)
+- `sudo`, unless your user is in the `docker` group
+- ~2 GB RAM free for the stack
+
+### Installation and launch
+
+1. **Clone the repository:**
+   ```bash
+   git clone https://github.com/SekkireyLab/YetAnotherNekoMonitoring.git
+   cd YetAnotherNekoMonitoring
+   ```
+
+2. **Create your env file:**
+   ```bash
+   cp .env.example .env
+   # Edit .env: at least set a Grafana password.
+   # For Telegram alerts add the bot token, chat id and (optionally) a proxy.
+   ```
+
+3. **Start the stack:**
+   ```bash
+   sudo docker compose up -d
+   ```
+
+4. **Open Grafana** at http://localhost:3000 and log in with the credentials from `.env`.
+
+5. **Check status:**
+   ```bash
+   sudo docker compose ps
+   ```
+
+6. **Stop everything:**
+   ```bash
+   sudo docker compose down        # keeps data
+   sudo docker compose down -v     # wipes volumes too ( ‾▿‾)⊃━☆
+   ```
+
+## 📨 Telegram alerts
+
+1. Create a bot with [@BotFather](https://t.me/BotFather) and copy its token.
 2. Get your chat id from [@userinfobot](https://t.me/userinfobot).
-3. Put `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` and (optionally)
-   `TELEGRAM_PROXY` into `.env`. The proxy must be an HTTP or SOCKS5 proxy,
-   e.g. `http://proxy:3128` or `socks5h://proxy:1080`; an MTProto proxy does
-   not work for the Bot API.
-4. `sudo docker compose up -d` and test with the command below.
+3. Put them into `.env`:
+   ```ini
+   TELEGRAM_BOT_TOKEN=123456:ABC...
+   TELEGRAM_CHAT_ID=123456789
+   TELEGRAM_PROXY=            # optional: http://proxy:3128 or socks5h://proxy:1080
+   ```
+   > ⚠️ The Bot API is plain HTTPS, so an **MTProto** proxy does not work for
+   > it. Use an HTTP or SOCKS5 proxy, or route MTProto on the Telegram client
+   > side instead.
 
-Alertmanager sends webhooks to `telegram-bridge`, which posts each alert to
-Telegram (🔥 firing, ✅ resolved) and logs it either way:
+4. Restart and watch:
+   ```bash
+   sudo docker compose up -d
+   sudo docker compose logs -f telegram-bridge
+   ```
 
-```sh
-sudo docker compose logs -f telegram-bridge
-```
+Every alert is posted as 🔥 firing / ✅ resolved and is also written to the
+bridge log, so you can see it even without Telegram configured.
 
-## Alerting
+## 🚨 Alerting
 
 Rules live in `prometheus/alert-rules.yml`:
 
@@ -70,39 +141,40 @@ Rules live in `prometheus/alert-rules.yml`:
 - `EndpointDown` — a blackbox probe fails;
 - `DiskHealthFailing` / `DiskTemperatureHigh` — SMART health and disk heat.
 
-Edit `alertmanager/config.yml` to change the receiver.
+Change the receiver in `alertmanager/config.yml` if you want something
+else than the bundled Telegram bridge.
 
-## Logging
+## 📝 Logging
 
 Alloy tails Docker container logs through the Docker socket and pushes them
-to Loki. In Grafana, open **Explore** → datasource **Loki** and query, e.g.:
+to Loki. In Grafana open **Explore** → datasource **Loki** and query:
 
 ```logql
 {container="prometheus"}
 {job="docker"} |= "error"
 ```
 
-## Probes
+## 🔍 Probes
 
 Endpoints checked by blackbox are listed in `prometheus/prometheus.yml`
-(`blackbox_http` job). Add any URL, including external sites, there.
+(the `blackbox_http` job). Add any URL there, including external sites.
 
-## Main files
+## 📁 Main files
 
-- `docker-compose.yml`: all services, ports and volumes
-- `.env.example`: template for `.env`
-- `prometheus/prometheus.yml`: scrape targets
-- `prometheus/alert-rules.yml`: alerting rules
-- `prometheus/blackbox.yml`: probe modules
-- `alertmanager/config.yml`: routing and receivers
-- `loki/loki.yml`: Loki single-binary config with filesystem storage
-- `alloy/config.alloy`: Docker log collection
-- `telegram-bridge/app.py`: Alertmanager webhook → Telegram
-- `grafana/provisioning/`: datasources and dashboard provider
-- `grafana/dashboards/`: provisioned dashboards
-- `.github/workflows/validate.yml`: CI validation
+- `docker-compose.yml` — all services, ports and volumes
+- `.env.example` — template for `.env`
+- `prometheus/prometheus.yml` — scrape targets
+- `prometheus/alert-rules.yml` — alerting rules
+- `prometheus/blackbox.yml` — probe modules
+- `alertmanager/config.yml` — routing and receivers
+- `loki/loki.yml` — Loki single-binary config with filesystem storage
+- `alloy/config.alloy` — Docker log collection
+- `telegram-bridge/app.py` — Alertmanager webhook → Telegram
+- `grafana/provisioning/` — datasources and dashboard provider
+- `grafana/dashboards/` — provisioned dashboards
+- `.github/workflows/validate.yml` — CI validation
 
-## Customization
+## ⚙️ Customization
 
 - **Ports**: edit the `ports:` sections in `docker-compose.yml`.
 - **Retention**: Prometheus `--storage.tsdb.retention.time`, Loki
@@ -110,13 +182,19 @@ Endpoints checked by blackbox are listed in `prometheus/prometheus.yml`
 - **Data**: everything persists in named volumes; wipe with
   `sudo docker compose down -v`.
 
-## Troubleshooting
+## 🔧 Troubleshooting
 
-- **Grafana has no data**: check `sudo docker compose ps` and
+- **Grafana has no data** → check `sudo docker compose ps` and
   `sudo docker compose logs prometheus loki`.
-- **No Telegram messages**: check `sudo docker compose logs telegram-bridge`;
+- **No Telegram messages** → check `sudo docker compose logs telegram-bridge`;
   an empty token/chat id is reported as `Telegram is not configured`.
   Test the proxy on the host first: `curl -x <proxy> https://api.telegram.org`.
-- **Port already in use**: change the host port in `docker-compose.yml`.
-- **Disk metrics missing**: `smartctl-exporter` needs root and access to
+- **Port already in use** → change the host port in `docker-compose.yml`.
+- **Disk metrics missing** → `smartctl-exporter` needs root and access to
   `/dev`.
+
+---
+
+<p align="center">
+  made with ♥ and too much caffeine · ( ^..^)ﾉ
+</p>
