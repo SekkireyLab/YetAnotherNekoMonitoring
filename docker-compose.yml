@@ -7,7 +7,7 @@ services:
     restart: unless-stopped
     volumes:
       - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
-      - ./prometheus/alert-rules.yml:/etc/prometheus/alert.rules.yml:ro
+      - ./prometheus/alert-rules.yml:/etc/prometheus/alert-rules.yml:ro
       - prometheus-data:/prometheus
     command:
       - --config.file=/etc/prometheus/prometheus.yml
@@ -72,22 +72,37 @@ services:
       - /:/host:ro,rslave
     ports:
       - "127.0.0.1:9100:9100"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:9100/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
     networks:
       - monitoring
 
   cadvisor:
-    image: gcr.io/cadvisor/cadvisor:v0.50.0
+    image: ghcr.io/google/cadvisor:v0.61.1
     container_name: cadvisor
     restart: unless-stopped
+    privileged: true
+    devices:
+      - /dev/kmsg:/dev/kmsg
+    command:
+      - -docker_only=true
+      - -store_container_labels=false
+      - -whitelisted_container_labels=com.docker.compose.project,com.docker.compose.service,com.docker.compose.project.working_dir
     volumes:
       - /:/rootfs:ro
       - /var/run:/var/run:ro
+      - /run/containerd:/run/containerd:ro
       - /sys:/sys:ro
       - /var/lib/docker/:/var/lib/docker:ro
+      - /var/lib/containerd/:/var/lib/containerd:ro
+      - /dev/disk/:/dev/disk:ro
     ports:
       - "127.0.0.1:8081:8080"
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://localhost:8080/healthz"]
+      test: ["CMD", "/usr/bin/healthcheck.sh"]
       interval: 30s
       timeout: 5s
       retries: 3
@@ -145,6 +160,12 @@ services:
       - --server.http.listen-addr=0.0.0.0:12345
     ports:
       - "127.0.0.1:12345:12345"
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/12345 && printf 'GET /-/healthy HTTP/1.0\\r\\n\\r\\n' >&3 && head -n 1 <&3 | grep -q 200"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
     depends_on:
       loki:
         condition: service_started

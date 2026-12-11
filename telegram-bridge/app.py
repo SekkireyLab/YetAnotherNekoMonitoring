@@ -14,6 +14,7 @@ BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "")
 CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID", "")
 PROXY = os.environ.get("TELEGRAM_PROXY", "")
 PORT = int(os.environ.get("BRIDGE_PORT", "8080"))
+MAX_MESSAGE_LEN = 4096
 
 app = Flask(__name__)
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
@@ -31,7 +32,10 @@ def format_alert(alert):
     for key in ("summary", "description"):
         if annotations.get(key):
             lines.append(annotations[key])
-    return "\n".join(lines)
+    text = "\n".join(lines)
+    if len(text) > MAX_MESSAGE_LEN:
+        text = text[: MAX_MESSAGE_LEN - 1] + "…"
+    return text
 
 
 def send_telegram(text):

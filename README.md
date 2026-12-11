@@ -171,7 +171,7 @@ Endpoints checked by blackbox are listed in `prometheus/prometheus.yml`
 - `alloy/config.alloy` — Docker log collection
 - `telegram-bridge/app.py` — Alertmanager webhook → Telegram
 - `grafana/provisioning/` — datasources and dashboard provider
-- `grafana/dashboards/` — provisioned dashboards
+- `grafana/dashboards/` — provisioned dashboards (host, Docker containers, S.M.A.R.T. disks, HTTP probes, Loki logs)
 - `.github/workflows/validate.yml` — CI validation
 
 ## ⚙️ Customization

@@ -38,13 +38,58 @@ jobs:
               print(f'ok: {path}')
           EOF
 
-      - name: Parse Grafana dashboards
+      - name: Validate Prometheus config and alert rules
+        run: |
+          docker run --rm \
+            -v "$PWD/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro" \
+            -v "$PWD/prometheus/alert-rules.yml:/etc/prometheus/alert-rules.yml:ro" \
+            --entrypoint promtool \
+            prom/prometheus:v3.16.0 \
+            check config /etc/prometheus/prometheus.yml
+
+      - name: Validate Alertmanager config
+        run: |
+          docker run --rm \
+            -v "$PWD/alertmanager/config.yml:/etc/alertmanager/config.yml:ro" \
+            --entrypoint amtool \
+            prom/alertmanager:v0.35.1 \
+            check-config /etc/alertmanager/config.yml
+
+      - name: Validate Alloy config
+        run: |
+          docker run --rm \
+            -v "$PWD/alloy/config.alloy:/etc/alloy/config.alloy:ro" \
+            grafana/alloy:v1.22.0 \
+            fmt /etc/alloy/config.alloy >/dev/null
+
+      - name: Parse and verify Grafana dashboards for provisioning
         run: |
           python3 - <<'EOF'
-          import json
+          import json, re
           from pathlib import Path
+
           for path in sorted(Path('grafana/dashboards').glob('*.json')):
-              with path.open(encoding='utf-8') as handle:
-                  json.load(handle)
-              print(f'ok: {path}')
+              data = json.loads(path.read_text(encoding='utf-8'))
+              assert '__inputs' not in data, f'{path}: __inputs breaks file provisioning'
+              ds_vars = {
+                  v['name']
+                  for v in data.get('templating', {}).get('list', [])
+                  if v.get('type') == 'datasource'
+              }
+
+              def check_ds(obj):
+                  if isinstance(obj, dict):
+                      ds = obj.get('datasource')
+                      ref = ds if isinstance(ds, str) else (ds.get('uid') if isinstance(ds, dict) else None)
+                      if isinstance(ref, str) and ref.startswith('$'):
+                          var_name = re.sub(r'^\$\{?|\}?$', '', ref)
+                          assert var_name in ds_vars, f'{path}: unresolved datasource variable {ref}'
+                      for val in obj.values():
+                          check_ds(val)
+                  elif isinstance(obj, list):
+                      for item in obj:
+                          check_ds(item)
+
+              check_ds(data)
+              print(f'ok: {path} (uid={data.get("uid")})')
           EOF
